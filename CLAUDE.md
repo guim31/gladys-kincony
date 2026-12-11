@@ -31,15 +31,20 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK wiring only: createApp(), register(), connect()
+src/app.js                        refresh cycle (own timer), pushes, states, triggers, commands, pulses, handlers
+src/kincony/protocol.js           KinCony text protocol: commands, replies, bit order, framing of the stream
+src/kincony/client.js             TCP client: one connection per board kept open, one request at a time, wake-up
+src/devices.js                    Gladys devices (one per relay, input, analog input) and their states
+src/widgets.js                    "KinCony board" widget content
+src/i18n.js                       every user-facing text, en/fr/de/es
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
+src/issues.js                     a repeated failure logged once
+gladys-assistant-integration.json manifest: name, config_schema, actions, scenes, widget...
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
+test/helpers/fakeKincony.js       fake board (H and A families) following the KinCony documents
+test/fixtures/kincony/            the examples of the KinCony protocol documents
+dev/fake-kincony-server.js        the fake board over TCP, for tests in Docker (not in the image)
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
@@ -259,3 +264,47 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## KinCony : protocole et choix (11/12/2026)
+
+- **Protocole texte TCP** (mode « TCP Server », port 4196), documents KinCony : « KC868 Series Device
+  H8/H16/H32 Communication Protocol », « KC868-A series board protocol - String command », « KCSv3
+  protocol - Ansi String » (pièces jointes du forum KinCony). `RELAY-STATE-255` → octets décimaux, **le
+  plus fort d'abord**, bit 0 du dernier = sortie 1, 1 = allumé ; `RELAY-GET_INPUT-255` → idem, **bit 0 =
+  déclenché** (contact fermé) ; `RELAY-GET_ADC-255,n` → 0-4095 pour 0-5 V (série A / KCS seulement,
+  la série H ne répond pas) ; `RELAY-SET-255,n,0|1` → la carte renvoie l'état appliqué (confirmation,
+  pas de relecture). Paquet 255 partout (conseil KinCony, et leur plugin Domoticz sur la série H).
+- **Réveil de la série H** : `RELAY-SCAN_DEVICE-NOW` puis `RELAY-TEST-NOW` à chaque nouvelle connexion
+  (exigé par le document H après la mise sous tension) ; la série A ne répond pas, attente courte
+  (1 s) puis on continue sans fermer la connexion.
+- **Pas de fin de ligne documentée** : le flux est découpé avant chaque `RELAY-`, un message est complet
+  quand il finit par `OK`/`ERROR`/`START`, est un `RELAY-NOTIFY` complet, un `RELAY-ALARM-<1 chiffre>`,
+  ou est suivi d'un autre. Une réponse est appariée à sa commande par son préfixe ; le reste est une
+  poussée (`RELAY-NOTIFY` de KCS : sortie changée, appliquée tout de suite ; `RELAY-ALARM` de la série H :
+  relecture 200 ms plus tard) ou ignoré.
+- **Une connexion par carte, gardée ouverte** (les poussées y arrivent ; la carte accepte peu de
+  clients). Sans réponse dans le délai (3 s) : connexion fermée, rouverte à la requête suivante.
+- **Nombres de voies saisis** (relais 1-128, entrées 0-128, analogiques 0-8) : une réponse donne des
+  octets entiers. Plus de voies que d'octets reçus = erreur « moins de voies que configuré ».
+- **Identité** : pas de série sur la série A. `kincony-relay|input|analog:board<emplacement>-<n>`,
+  emplacement 1 à 3 de la config (« garder chaque carte à sa place »).
+- Entrées en `input/binary` (1 = déclenchée), analogiques en `energy-sensor/voltage` (V, 0-5, deux
+  décimales, une fois par minute au plus) ; une entrée 4-20 mA montre la tension mesurée.
+- Widget : le cœur ne garde **qu'une liste `status` par widget** (la seconde est jetée par le budget) :
+  relais puis entrées dans la même liste, dix lignes, cinq chacun quand les deux sont nombreux.
+- **Développé sans le matériel**. À confirmer sur une vraie carte : la présence ou non de fins de ligne,
+  la réponse de la série A au réveil H, le comportement de `RELAY-ALARM` (accusé attendu ?), l'échelle
+  des entrées analogiques selon les modèles, le nombre de clients TCP acceptés.
+
+## Tests in Docker
+
+```bash
+sg docker -c 'docker build -t gladys-test-kincony .'
+sg docker -c 'docker network create gladys-test-kincony'
+sg docker -c 'docker run -d --name gladys-test-kincony-fake --network gladys-test-kincony \
+  -v "$PWD":/src:ro -w /src -e KINCONY_FAMILY=a mirror.gcr.io/library/node:24-alpine \
+  node dev/fake-kincony-server.js'
+```
+
+Puis l'image de l'intégration, contraintes du bac à sable (`--cap-drop ALL --read-only --memory 256m`
+…), sur ce réseau. Tout supprimer à la fin.

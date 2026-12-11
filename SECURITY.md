@@ -30,6 +30,15 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+- The integration stores nothing in `/data`. The address of each board stays in
+  the configuration of Gladys; there is no secret.
+- It talks only to the board addresses entered by the user, over one plain TCP
+  connection per board on the local network: the KinCony text protocol has no
+  encryption nor password, so anyone on that network can switch the relays.
+  Keep the boards on a trusted network.
+- A relay can drive a gate, a heater or a lock: a problem that switches a relay
+  unexpectedly is in scope.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the KinCony boards and their firmware.

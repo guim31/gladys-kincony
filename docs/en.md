@@ -1,61 +1,165 @@
-# Demo Devices Template
+# KinCony
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Control the relays of your KinCony KC868 boards and read their digital and analog inputs from
+Gladys, on your local network, through the TCP text protocol built into the boards (KC868-H series,
+KC868-A series with the KinCony firmware, KCS firmware).
 
-## What you get
+> Developed without the hardware, from the KinCony protocol documents: feedback welcome. If
+> something does not behave as described, say so on the Gladys forum.
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+## Overview
+
+- One Gladys device per relay, with its switch. The board echoes every command: the state shown in
+  Gladys is the one the board applied.
+- One device per digital input (on when the input is triggered, i.e. its contact is closed).
+- One device per analog input, with its voltage (0 to 5 V).
+- A **pulse** scene action: switch a relay on for a few seconds, then off again (gate, door strike,
+  bell, boiler contact).
+- A dashboard widget with the relays, inputs and voltages of a board, and a button to switch or
+  pulse a relay.
+- Scene triggers when a board stops answering and answers again.
+
+Everything stays on your local network: no cloud account, no internet access needed.
+
+## Requirements
+
+- Gladys Assistant 5.2 or later.
+- A KinCony board with an Ethernet (or Wi-Fi) port, set to **TCP server** mode (port `4196` by
+  default): the KC868-H2, H4, H8, H16, H32 and H32B, or a KC868-A board (A2, A4, A6, A8, A16, A32,
+  A64, A128, E16S...) running the KinCony firmware or KCS.
+- The board and Gladys on the same network, the board at a fixed IP address (factory address:
+  `192.168.1.200`).
+
+A board flashed with ESPHome or Tasmota does not speak this protocol: use the ESPHome or MQTT
+integration of Gladys instead.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+1. With the KinCony tool or the web page of the board, check its IP address and that its working
+   mode is **TCP Server** (port `4196`).
+2. In Gladys, open **Integrations → KinCony → Configuration**. For each board (up to three), enter:
+   - its **address**: the IP address (`192.168.1.200`), with the port if you changed it
+     (`192.168.1.200:4196`);
+   - its number of **relays**, **digital inputs** and **analog inputs** (see the table of models
+     below). The protocol cannot tell them: a board answers in whole groups of eight.
+3. Choose the **refresh interval** (5 seconds by default) and the **language** of the names and
+   messages.
+4. Save, then click **Test the connection**: one line per board, with what was found.
+5. Open the **Discover** tab and add the devices you want.
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+Keep each board in its slot (board 1, 2 or 3): the protocol gives no serial number, so the slot
+names its devices in Gladys. Moving a board to another slot makes new devices.
 
-## Actions
+## Common models
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+| Model            | Relays | Digital inputs |
+| ---------------- | ------ | -------------- |
+| KC868-H32 / H32B | 32     | 6              |
+| KC868-H16        | 16     | 8              |
+| KC868-H8         | 8      | 8              |
+| KC868-A4         | 4      | 4              |
+| KC868-A8         | 8      | 8              |
+| KC868-A16 / E16S | 16     | 16             |
+| KC868-A64        | 64     | 64             |
+
+Analog inputs: none on the H series; on an A-series board, count the inputs marked `A1`, `A2`...
+(four on a KC868-A4).
+
+Check the numbers printed on your board: they vary between versions. A number of relays or inputs
+larger than what the board answers is reported as "fewer channels than configured".
+
+## Devices
+
+| Device       | Feature | Unit | Notes                                    |
+| ------------ | ------- | ---- | ---------------------------------------- |
+| Relay        | Relay   |      | a switch, writable, echoed by the board  |
+| Input        | Input   |      | 1 when triggered (contact closed), 0 off |
+| Analog input | Voltage | V    | 0 to 5 V, from the 0-4095 reading        |
+
+A relay is called `KinCony relay 3` (`KinCony 2 relay 3` on the second board), an input
+`KinCony input 2`, an analog input `KinCony analog input 1`. Rename them in Gladys as you like.
+
+Relays and inputs go to Gladys as soon as they change, within the refresh interval. What the board
+reports by itself goes at once: a relay switched elsewhere (KCS firmware) and an input alarm
+(H series). The voltages go to Gladys once a minute at most. A 4-20 mA input shows the voltage the
+board measures, not the current.
+
+## Pulses
+
+The scene action **Pulse a KinCony relay** switches a relay on, then off again after the chosen
+number of seconds (1 to 3600). The widget button offers the same. Good to know:
+
+- the scene goes on at once, without waiting for the end of the pulse;
+- another command on the same relay (the switch, another pulse) replaces the pending end;
+- if the board does not answer at the end of the pulse, the integration tries again 5 seconds
+  later, then less and less often (every minute at most), until it works or another command on the
+  relay replaces it;
+- if the integration stops during a pulse (update, restart of Gladys), the relay is switched off at
+  once.
+
+The text protocol has no pulse of its own: the end of the pulse is sent by the integration.
+
+## Widget
+
+Add the **KinCony board** widget to a dashboard. Its settings:
+
+- **Board**: any device of the board to show (the first board when empty);
+- **Show the analog inputs**: their voltage, four at most;
+- **Show the digital inputs**: triggered or idle, next to the relays;
+- **Show the control button**: a button that opens a form to choose a relay, a command (switch on,
+  switch off, pulse) and the length of the pulse.
+
+The list shows ten lines at most: the relays, then the inputs (five each when the board has many of
+both). The widget shows the names you gave the devices in Gladys. It never sends a request to the
+board: it shows the last reading.
 
 ## Scenes
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+Triggers:
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+- **KinCony board stopped answering**: a board that answered stops answering (power cut, network
+  down, unplugged). Variable: the name of the board (`KinCony`, `KinCony 2`...). Nothing fires for a
+  board already silent when the integration starts.
+- **KinCony board answers again**: the same board answers again, for example after a power cut. Its
+  relays may then be in their power-on state: a scene can set them back.
 
-## Dashboard
+Action **Pulse a KinCony relay**: see above.
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+The switch of each relay, each input and each voltage can also be used in scene conditions and
+actions, like any device of Gladys (for example: "when input 2 is triggered, switch relay 5 on").
+
+## Safety
+
+A relay can drive anything: a gate, a heater, a pump. Every switch of Gladys can be used by the
+dashboard, the scenes, and the voice assistants (an "everything off" included). For a gate or a door
+strike, prefer the pulse action in a scene to the switch on the dashboard, and do not expose the
+relay to a voice assistant.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- **"no connection"**: check the address and the port, that the board is powered, on the same
+  network, and in TCP server mode.
+- **"connected but no answer"**: something answers on that port but does not speak the KinCony text
+  protocol (ESPHome or Tasmota firmware, Modbus mode), or the board has no analog inputs (H series):
+  set the number of analog inputs to 0.
+- **"fewer channels than configured"**: lower the number of relays or inputs to the one of your
+  board.
+- **"the board answered ERROR"**: the board refused the command (a relay number it does not have).
+- The board accepts few TCP clients at once: close the KinCony app or another program connected to
+  it if the connection keeps failing.
+- Set `LOG_LEVEL=debug` on the container for a line per reading.
+
+## Limits
+
+- Developed without the hardware, from the KinCony protocol documents: feedback welcome.
+- Up to three boards, over the TCP text protocol only: neither the HTTP, MQTT nor Modbus modes, nor
+  the RS485, IR, RF and DAC functions of the boards.
+- The analog inputs are read on the A series and the KCS firmware (`RELAY-GET_ADC`) only.
+- The protocol has no encryption nor password: keep the boards on a trusted network.
+
+## Data and network
+
+- The integration opens one TCP connection to each board address you entered, on your local
+  network, and keeps it open (the board reports its changes on it).
+- Nothing is stored on disk. The addresses stay in the configuration of Gladys.
+- No cloud, no account, no data leaves your network.
