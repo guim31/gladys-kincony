@@ -1,156 +1,171 @@
-# KMtronic
+# KinCony
 
-Controle los relés de sus placas KMtronic LAN (LAN Ethernet IP de 1, 2, 4 u 8 relés, relés WEB como
-el W2CR) y lea las sondas DS18B20 de un monitor de temperatura KMtronic LAN desde Gladys, en su red
-local, mediante la interfaz HTTP integrada en las placas.
+Controle los relés de sus placas KinCony KC868 y lea sus entradas digitales y analógicas desde
+Gladys, en su red local, mediante el protocolo de texto TCP integrado en las placas (serie KC868-H,
+serie KC868-A con el firmware KinCony, firmware KCS).
 
-> Desarrollada sin el hardware, a partir de la documentación de KMtronic y de la integración de Home
-> Assistant: sus comentarios son bienvenidos. Si algo no funciona como se describe, dígalo en el
-> foro de Gladys.
+> Desarrollada sin el hardware, a partir de los documentos de protocolo de KinCony: sus comentarios
+> son bienvenidos. Si algo no se comporta como se describe, dígalo en el foro de Gladys.
 
 ## Presentación
 
-- Un dispositivo de Gladys por relé, con su interruptor. Tras cada orden, la integración vuelve a
-  leer la placa: el estado mostrado en Gladys es el del relé.
-- Un relé cableado en su contacto NC puede invertirse, para que «encendido» en Gladys signifique
-  siempre «la carga está alimentada».
-- Una acción de escena **impulso**: encender un relé unos segundos y apagarlo después (portón,
+- Un dispositivo de Gladys por relé, con su interruptor. La placa confirma cada orden: el estado que
+  muestra Gladys es el que la placa aplicó.
+- Un dispositivo por entrada digital (encendido cuando la entrada está activada, es decir, con su
+  contacto cerrado).
+- Un dispositivo por entrada analógica, con su tensión (0 a 5 V).
+- Una acción de escena **impulso**: enciende un relé unos segundos y luego lo apaga (portón,
   cerradero, timbre, contacto de caldera).
-- Un dispositivo por sonda DS18B20 de un monitor de temperatura LAN, con su temperatura.
-- Un widget de panel con los relés y las temperaturas de una placa, y un botón para conmutar un relé
-  o enviarle un impulso.
-- Disparadores de escena cuando una placa deja de responder y cuando responde de nuevo.
+- Un widget de panel con los relés, las entradas y las tensiones de una placa, y un botón para
+  conmutar un relé o enviarle un impulso.
+- Desencadenantes de escena cuando una placa deja de responder y cuando responde de nuevo.
 
 Todo se queda en su red local: sin cuenta en la nube, sin acceso a internet.
 
 ## Requisitos
 
 - Gladys Assistant 5.2 o posterior.
-- Una placa KMtronic LAN que responda a `http://<dirección>/status.xml` (todas las placas de relés
-  LAN de KMtronic y el monitor de temperatura LAN DS18B20 lo hacen).
+- Una placa KinCony con puerto Ethernet (o Wi-Fi), en modo **servidor TCP** (puerto `4196` por
+  defecto): las KC868-H2, H4, H8, H16, H32 y H32B, o una placa KC868-A (A2, A4, A6, A8, A16, A32,
+  A64, A128, E16S...) con el firmware KinCony o KCS.
 - La placa y Gladys en la misma red, la placa con una dirección IP fija (dirección de fábrica:
-  `192.168.1.199`).
+  `192.168.1.200`).
+
+Una placa con ESPHome o Tasmota no habla este protocolo: utilice entonces la integración ESPHome o
+MQTT de Gladys.
 
 ## Configuración
 
-1. Abra una vez la página web de la placa en un navegador para comprobar su dirección y su cuenta
-   (cuenta de fábrica: `admin` / `admin`; se cambia en **Authorization Configuration**).
-2. En Gladys, abra **Integraciones → KMtronic → Configuración**. Para cada placa (hasta tres),
+1. Con la herramienta de KinCony o la página web de la placa, compruebe su dirección IP y que su modo
+   de funcionamiento es **TCP Server** (puerto `4196`).
+2. En Gladys, abra **Integraciones → KinCony → Configuración**. Para cada placa (hasta tres),
    introduzca:
-   - su **dirección**: la dirección IP (`192.168.1.199`), con un puerto si lo ha cambiado
-     (`192.168.1.199:8080`);
-   - el **usuario** y la **contraseña** de su interfaz web;
-   - los **relés cableados en NC**, si los hay (ver más abajo).
-3. Elija el **intervalo de actualización** (10 segundos por defecto) y el **idioma** de los nombres
-   y mensajes.
-4. Guarde y pulse **Probar la conexión**: una línea por placa, con sus relés y sondas.
+   - su **dirección**: la dirección IP (`192.168.1.200`), con el puerto si lo cambió
+     (`192.168.1.200:4196`);
+   - su número de **relés**, **entradas digitales** y **entradas analógicas** (vea la tabla de modelos
+     más abajo). El protocolo no los indica: una placa responde por grupos enteros de ocho.
+3. Elija el **intervalo de actualización** (5 segundos por defecto) y el **idioma** de los nombres y
+   mensajes.
+4. Guarde y pulse **Probar la conexión**: una línea por placa, con lo encontrado.
 5. Abra la pestaña **Descubrir** y añada los dispositivos que desee.
 
-Mantenga cada placa en su posición (placa 1, 2 o 3): las placas no dan número de serie, así que la
-posición identifica sus relés en Gladys. Mover una placa crea dispositivos nuevos.
+Mantenga cada placa en su posición (placa 1, 2 o 3): el protocolo no da número de serie, así que la
+posición identifica sus dispositivos en Gladys. Cambiar una placa de posición crea dispositivos
+nuevos.
+
+## Modelos habituales
+
+| Modelo           | Relés | Entradas digitales |
+| ---------------- | ----- | ------------------ |
+| KC868-H32 / H32B | 32    | 6                  |
+| KC868-H16        | 16    | 8                  |
+| KC868-H8         | 8     | 8                  |
+| KC868-A4         | 4     | 4                  |
+| KC868-A8         | 8     | 8                  |
+| KC868-A16 / E16S | 16    | 16                 |
+| KC868-A64        | 64    | 64                 |
+
+Entradas analógicas: ninguna en la serie H; en una placa de la serie A, cuente las entradas marcadas
+`A1`, `A2`... (cuatro en una KC868-A4).
+
+Compruebe los números impresos en su placa: varían según la versión. Un número de relés o de
+entradas mayor que el que responde la placa se indica como «menos canales que los configurados».
 
 ## Dispositivos
 
-| Dispositivo | Función     | Unidad | Notas                                          |
-| ----------- | ----------- | ------ | ---------------------------------------------- |
-| Relé        | Relé        |        | un interruptor, controlable, leído en la placa |
-| Sonda       | Temperatura | °C     | DS18B20 de un monitor de temperatura LAN       |
+| Dispositivo       | Función | Unidad | Notas                                                |
+| ----------------- | ------- | ------ | ---------------------------------------------------- |
+| Relé              | Relé    |        | un interruptor, controlable, confirmado por la placa |
+| Entrada           | Entrada |        | 1 si está activada (contacto cerrado), si no 0       |
+| Entrada analógica | Tensión | V      | 0 a 5 V, a partir de la lectura 0-4095               |
 
-Un relé se llama `KMtronic relé 3` (`KMtronic 2 relé 3` en la segunda placa), una sonda toma el
-nombre dado en el monitor de temperatura. Cámbieles el nombre en Gladys como desee.
+Un relé se llama `KinCony relé 3` (`KinCony 2 relé 3` en la segunda placa), una entrada
+`KinCony entrada 2`, una entrada analógica `KinCony entrada analógica 1`. Cámbieles el nombre en
+Gladys como quiera.
 
-Un relé conmutado desde otro lugar (la página web de la placa, otro programa) aparece en Gladys en
-el intervalo de actualización. Las temperaturas se envían a Gladys como máximo una vez por minuto.
-Una sonda sin lectura (desconectada, o 85 °C, el valor de una sonda que nunca ha medido) no envía
-nada.
-
-## Relés cableados en NC
-
-Cada relé tiene tres contactos: COM, NO (cerrado cuando el relé está activado) y NC (cerrado cuando
-está en reposo). Si su carga está en NC, introduzca el número de ese relé en **relés cableados en
-NC** (`2, 5`, o `all` para todos los relés de la placa): Gladys lo muestra entonces **encendido**
-cuando la carga está alimentada, y el interruptor envía la orden contraria a la placa. Es la opción
-«reverse» de Home Assistant, relé por relé.
-
-Una lista ilegible (`2,x`) deja de lado toda la placa, con un mensaje, en lugar de controlar un relé
-con la lógica equivocada.
+Los relés y las entradas se envían a Gladys en cuanto cambian, dentro del intervalo de
+actualización. Lo que la placa comunica por sí misma se envía al instante: un relé conmutado desde
+otro lugar (firmware KCS) y una alarma de entrada (serie H). Las tensiones se envían a Gladys como
+mucho una vez por minuto. Una entrada de 4-20 mA muestra la tensión que mide la placa, no la
+corriente.
 
 ## Impulsos
 
-La acción de escena **Impulso en un relé KMtronic** enciende un relé y lo apaga tras el número de
-segundos elegido (de 1 a 3600). El botón del widget ofrece lo mismo. Conviene saber:
+La acción de escena **Impulso en un relé KinCony** enciende un relé y lo apaga tras el número de
+segundos elegido (1 a 3600). El botón del widget ofrece lo mismo. Conviene saber que:
 
-- la escena continúa de inmediato, sin esperar el final del impulso;
-- otra orden sobre el mismo relé (el interruptor, otro impulso) sustituye el final previsto;
-- si la placa no responde al final del impulso, la integración lo reintenta 5 segundos
-  después, y luego cada vez menos a menudo (como máximo una vez por minuto), hasta lograrlo o hasta
-  que otra orden sobre el relé lo sustituya;
+- la escena continúa al instante, sin esperar al final del impulso;
+- otra orden sobre el mismo relé (el interruptor, otro impulso) sustituye el final pendiente;
+- si la placa no responde al final del impulso, la integración lo reintenta 5 segundos después, y
+  luego cada vez con menos frecuencia (como mucho una vez por minuto), hasta lograrlo o hasta que otra
+  orden sobre el relé lo sustituya;
 - si la integración se detiene durante un impulso (actualización, reinicio de Gladys), el relé se
-  apaga en el acto.
+  apaga al instante.
 
-Las placas de relés no tienen impulso propio: el final del impulso lo envía la integración.
+El protocolo de texto no tiene impulso propio: el final del impulso lo envía la integración.
 
 ## Widget
 
-Añada el widget **Relés KMtronic** a un panel. Sus ajustes:
+Añada el widget **Placa KinCony** a un panel. Sus ajustes:
 
 - **Placa**: cualquier dispositivo de la placa que se mostrará (la primera placa si está vacío);
-- **Mostrar las temperaturas**: las sondas de la placa, cuatro como máximo;
+- **Mostrar las entradas analógicas**: su tensión, cuatro como mucho;
+- **Mostrar las entradas digitales**: activada o en reposo, tras los relés;
 - **Mostrar el botón de control**: un botón que abre un formulario para elegir un relé, una orden
   (encender, apagar, impulso) y la duración del impulso.
 
-La lista muestra diez relés como máximo (los diez primeros de una placa más grande).
-
-El widget muestra los nombres que dio a los dispositivos en Gladys. Nunca consulta la placa: muestra
-la última lectura.
+La lista muestra diez líneas como mucho: los relés y luego las entradas (cinco de cada cuando la
+placa tiene muchos de ambos). El widget muestra los nombres que dio a los dispositivos en Gladys.
+Nunca envía una petición a la placa: muestra la última lectura.
 
 ## Escenas
 
-Disparadores:
+Desencadenantes:
 
-- **Placa KMtronic dejó de responder**: una placa que respondía deja de responder (corte de luz, red
-  caída, desenchufada). Variable: el nombre de la placa (`KMtronic`, `KMtronic 2`…). No se dispara
-  nada para una placa que ya estaba muda al arrancar la integración.
-- **Placa KMtronic responde de nuevo**: la misma placa responde de nuevo, por ejemplo tras un corte
-  de luz. Sus relés pueden estar entonces en su estado de arranque: una escena puede restablecerlos.
+- **Placa KinCony dejó de responder**: una placa que respondía deja de responder (corte de luz, red
+  caída, desenchufada). Variable: el nombre de la placa (`KinCony`, `KinCony 2`...). No se
+  desencadena nada para una placa que ya no respondía al iniciar la integración.
+- **Placa KinCony responde de nuevo**: la misma placa responde de nuevo, por ejemplo tras un corte de
+  luz. Sus relés pueden estar entonces en su estado de arranque: una escena puede restablecerlos.
 
-Acción **Impulso en un relé KMtronic**: ver más arriba.
+Acción **Impulso en un relé KinCony**: vea más arriba.
 
-El interruptor de cada relé y la temperatura de cada sonda también se pueden usar en las condiciones
-y acciones de las escenas, como cualquier dispositivo de Gladys.
+El interruptor de cada relé, cada entrada y cada tensión también se pueden usar en condiciones y
+acciones de escenas, como cualquier dispositivo de Gladys (por ejemplo: «cuando la entrada 2 se
+active, encender el relé 5»).
 
 ## Seguridad
 
-Un relé puede controlar cualquier cosa: un portón, un calefactor, una bomba. Cualquier interruptor
-de Gladys puede accionarse desde el panel, las escenas y los asistentes de voz (incluido un «apagar
-todo»). Para un portón o un cerradero, prefiera la acción de impulso en una escena al interruptor
-del panel, y no exponga el relé a un asistente de voz.
+Un relé puede controlar cualquier cosa: un portón, una calefacción, una bomba. Cada interruptor de
+Gladys puede usarse desde el panel, las escenas y los asistentes de voz (incluido un «apagar todo»).
+Para un portón o un cerradero, prefiera la acción de impulso en una escena al interruptor del panel,
+y no exponga el relé a un asistente de voz.
 
 ## Solución de problemas
 
-- **«no responde»**: compruebe la dirección y el puerto, que la placa esté alimentada (12 V) y que
-  esté en la misma red.
-- **«usuario o contraseña incorrectos»**: la cuenta de la página web de la placa (`admin` / `admin`
-  por defecto).
-- **«no hay página de estado KMtronic»**: otro aparato responde en esa dirección, o la placa no es
-  una placa KMtronic LAN.
-- **«la placa no confirmó el nuevo estado»**: la placa aceptó la orden pero su página de estado
-  muestra el estado anterior. Compruebe la alimentación de 12 V de los relés.
+- **«sin conexión»**: compruebe la dirección y el puerto, que la placa esté alimentada, en la misma
+  red y en modo servidor TCP.
+- **«conectada pero sin respuesta»**: algo responde en ese puerto pero no habla el protocolo de texto
+  KinCony (firmware ESPHome o Tasmota, modo Modbus), o la placa no tiene entradas analógicas (serie
+  H): ponga el número de entradas analógicas a 0.
+- **«menos canales que los configurados»**: reduzca el número de relés o de entradas al de su placa.
+- **«la placa respondió ERROR»**: la placa rechazó la orden (un número de relé que no tiene).
+- La placa acepta pocos clientes TCP a la vez: cierre la aplicación KinCony u otro programa conectado
+  si la conexión falla una y otra vez.
 - Ponga `LOG_LEVEL=debug` en el contenedor para una línea por lectura.
 
 ## Límites
 
-- Desarrollada sin el hardware, a partir de la documentación de KMtronic: sus comentarios son
-  bienvenidos.
-- Hasta tres placas; las placas de relés KMtronic USB, RS485 y Modbus no son compatibles (solo LAN).
-- Las entradas digitales de algunas placas no se leen: su página de estado no las documenta.
-- HTTP, con la cuenta de la página web: las placas no cifran (se acepta una dirección escrita con
-  `https://`, sin comprobar su certificado).
+- Desarrollada sin el hardware, a partir de los documentos de protocolo de KinCony: sus comentarios
+  son bienvenidos.
+- Hasta tres placas, solo mediante el protocolo de texto TCP: ni los modos HTTP, MQTT o Modbus, ni
+  las funciones RS485, IR, RF y DAC de las placas.
+- Las entradas analógicas solo se leen en la serie A y el firmware KCS (`RELAY-GET_ADC`).
+- El protocolo no tiene cifrado ni contraseña: mantenga las placas en una red de confianza.
 
 ## Datos y red
 
-- La integración solo habla con las direcciones de placas que usted introdujo, por HTTP en su red
-  local.
-- El usuario y la contraseña se quedan en la configuración de Gladys; nunca se escriben en los
-  registros. No se guarda nada en disco.
+- La integración abre una conexión TCP con cada dirección de placa introducida, en su red local, y la
+  mantiene abierta (la placa comunica por ella sus cambios).
+- No se guarda nada en disco. Las direcciones se quedan en la configuración de Gladys.
 - Sin nube, sin cuenta, ningún dato sale de su red.

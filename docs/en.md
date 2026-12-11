@@ -1,24 +1,22 @@
-# KMtronic
+# KinCony
 
-Control the relays of your KMtronic LAN boards (LAN Ethernet IP 1, 2, 4 or 8 relays, WEB relays
-such as the W2CR) and read the DS18B20 probes of a KMtronic LAN temperature monitor from Gladys, on
-your local network, through the HTTP interface built into the boards.
+Control the relays of your KinCony KC868 boards and read their digital and analog inputs from
+Gladys, on your local network, through the TCP text protocol built into the boards (KC868-H series,
+KC868-A series with the KinCony firmware, KCS firmware).
 
-> Developed without the hardware, from the KMtronic documentation and the Home Assistant
-> integration: feedback welcome. If something does not behave as described, say so on the Gladys
-> forum.
+> Developed without the hardware, from the KinCony protocol documents: feedback welcome. If
+> something does not behave as described, say so on the Gladys forum.
 
 ## Overview
 
-- One Gladys device per relay, with its switch. After every command the integration reads the
-  board again: the state shown in Gladys is the one of the relay.
-- A relay wired on its NC contact can be inverted, so that "on" in Gladys always means "the load is
-  powered".
+- One Gladys device per relay, with its switch. The board echoes every command: the state shown in
+  Gladys is the one the board applied.
+- One device per digital input (on when the input is triggered, i.e. its contact is closed).
+- One device per analog input, with its voltage (0 to 5 V).
 - A **pulse** scene action: switch a relay on for a few seconds, then off again (gate, door strike,
   bell, boiler contact).
-- One device per DS18B20 probe of a LAN temperature monitor, with its temperature.
-- A dashboard widget with the relays and temperatures of a board, and a button to switch or pulse a
-  relay.
+- A dashboard widget with the relays, inputs and voltages of a board, and a button to switch or
+  pulse a relay.
 - Scene triggers when a board stops answering and answers again.
 
 Everything stays on your local network: no cloud account, no internet access needed.
@@ -26,55 +24,69 @@ Everything stays on your local network: no cloud account, no internet access nee
 ## Requirements
 
 - Gladys Assistant 5.2 or later.
-- A KMtronic LAN board answering `http://<address>/status.xml` (every KMtronic LAN relay board and
-  the LAN DS18B20 temperature monitor do).
+- A KinCony board with an Ethernet (or Wi-Fi) port, set to **TCP server** mode (port `4196` by
+  default): the KC868-H2, H4, H8, H16, H32 and H32B, or a KC868-A board (A2, A4, A6, A8, A16, A32,
+  A64, A128, E16S...) running the KinCony firmware or KCS.
 - The board and Gladys on the same network, the board at a fixed IP address (factory address:
-  `192.168.1.199`).
+  `192.168.1.200`).
+
+A board flashed with ESPHome or Tasmota does not speak this protocol: use the ESPHome or MQTT
+integration of Gladys instead.
 
 ## Configuration
 
-1. Open the web page of the board once in a browser to check its address and its account (factory
-   account: `admin` / `admin`; change it in **Authorization Configuration**).
-2. In Gladys, open **Integrations → KMtronic → Configuration**. For each board (up to three), enter:
-   - its **address**: the IP address (`192.168.1.199`), with a port if you changed it
-     (`192.168.1.199:8080`);
-   - the **user name** and **password** of its web interface;
-   - the **relays wired on NC**, if any (see below).
-3. Choose the **refresh interval** (10 seconds by default) and the **language** of the names and
+1. With the KinCony tool or the web page of the board, check its IP address and that its working
+   mode is **TCP Server** (port `4196`).
+2. In Gladys, open **Integrations → KinCony → Configuration**. For each board (up to three), enter:
+   - its **address**: the IP address (`192.168.1.200`), with the port if you changed it
+     (`192.168.1.200:4196`);
+   - its number of **relays**, **digital inputs** and **analog inputs** (see the table of models
+     below). The protocol cannot tell them: a board answers in whole groups of eight.
+3. Choose the **refresh interval** (5 seconds by default) and the **language** of the names and
    messages.
-4. Save, then click **Test the connection**: one line per board, with its relays and probes.
+4. Save, then click **Test the connection**: one line per board, with what was found.
 5. Open the **Discover** tab and add the devices you want.
 
-Keep each board in its slot (board 1, 2 or 3): the boards give no serial number, so the slot names
-their relays in Gladys. Moving a board to another slot makes new devices.
+Keep each board in its slot (board 1, 2 or 3): the protocol gives no serial number, so the slot
+names its devices in Gladys. Moving a board to another slot makes new devices.
+
+## Common models
+
+| Model            | Relays | Digital inputs |
+| ---------------- | ------ | -------------- |
+| KC868-H32 / H32B | 32     | 6              |
+| KC868-H16        | 16     | 8              |
+| KC868-H8         | 8      | 8              |
+| KC868-A4         | 4      | 4              |
+| KC868-A8         | 8      | 8              |
+| KC868-A16 / E16S | 16     | 16             |
+| KC868-A64        | 64     | 64             |
+
+Analog inputs: none on the H series; on an A-series board, count the inputs marked `A1`, `A2`...
+(four on a KC868-A4).
+
+Check the numbers printed on your board: they vary between versions. A number of relays or inputs
+larger than what the board answers is reported as "fewer channels than configured".
 
 ## Devices
 
-| Device | Feature     | Unit | Notes                                     |
-| ------ | ----------- | ---- | ----------------------------------------- |
-| Relay  | Relay       |      | a switch, writable, read back from status |
-| Probe  | Temperature | °C   | DS18B20 of a LAN temperature monitor      |
+| Device       | Feature | Unit | Notes                                    |
+| ------------ | ------- | ---- | ---------------------------------------- |
+| Relay        | Relay   |      | a switch, writable, echoed by the board  |
+| Input        | Input   |      | 1 when triggered (contact closed), 0 off |
+| Analog input | Voltage | V    | 0 to 5 V, from the 0-4095 reading        |
 
-A relay is called `KMtronic relay 3` (`KMtronic 2 relay 3` on the second board), a probe takes the
-name given in the temperature monitor. Rename them in Gladys as you like.
+A relay is called `KinCony relay 3` (`KinCony 2 relay 3` on the second board), an input
+`KinCony input 2`, an analog input `KinCony analog input 1`. Rename them in Gladys as you like.
 
-A relay switched from elsewhere (the web page of the board, another program) shows in Gladys within
-the refresh interval. The temperatures go to Gladys once a minute at most. A probe that gives no
-reading (unplugged, or 85 °C, the value of a probe that never measured) sends nothing.
-
-## Relays wired on NC
-
-Each relay has three contacts: COM, NO (closed when the relay is on) and NC (closed when it is off).
-When your load is on NC, enter the number of that relay in **relays wired on NC** (`2, 5`, or `all`
-for every relay of the board): Gladys then shows it **on** when the load is powered, and the switch
-sends the opposite command to the board. This is the "reverse" option of Home Assistant, per relay.
-
-A list that cannot be read (`2,x`) leaves the whole board aside, with a message, rather than
-controlling a relay with the wrong logic.
+Relays and inputs go to Gladys as soon as they change, within the refresh interval. What the board
+reports by itself goes at once: a relay switched elsewhere (KCS firmware) and an input alarm
+(H series). The voltages go to Gladys once a minute at most. A 4-20 mA input shows the voltage the
+board measures, not the current.
 
 ## Pulses
 
-The scene action **Pulse a KMtronic relay** switches a relay on, then off again after the chosen
+The scene action **Pulse a KinCony relay** switches a relay on, then off again after the chosen
 number of seconds (1 to 3600). The widget button offers the same. Good to know:
 
 - the scene goes on at once, without waiting for the end of the pulse;
@@ -85,67 +97,69 @@ number of seconds (1 to 3600). The widget button offers the same. Good to know:
 - if the integration stops during a pulse (update, restart of Gladys), the relay is switched off at
   once.
 
-The relay boards have no pulse of their own: the end of the pulse is sent by the integration.
+The text protocol has no pulse of its own: the end of the pulse is sent by the integration.
 
 ## Widget
 
-Add the **KMtronic relays** widget to a dashboard. Its settings:
+Add the **KinCony board** widget to a dashboard. Its settings:
 
 - **Board**: any device of the board to show (the first board when empty);
-- **Show the temperatures**: the probes of the board, four at most;
+- **Show the analog inputs**: their voltage, four at most;
+- **Show the digital inputs**: triggered or idle, next to the relays;
 - **Show the control button**: a button that opens a form to choose a relay, a command (switch on,
   switch off, pulse) and the length of the pulse.
 
-The list shows ten relays at most (the first ten of a larger board).
-
-The widget shows the names you gave the devices in Gladys. It never sends a request to the board: it
-shows the last reading.
+The list shows ten lines at most: the relays, then the inputs (five each when the board has many of
+both). The widget shows the names you gave the devices in Gladys. It never sends a request to the
+board: it shows the last reading.
 
 ## Scenes
 
 Triggers:
 
-- **KMtronic board stopped answering**: a board that answered stops answering (power cut, network
-  down, unplugged). Variable: the name of the board (`KMtronic`, `KMtronic 2`...). Nothing fires for
-  a board already silent when the integration starts.
-- **KMtronic board answers again**: the same board answers again, for example after a power cut.
-  Its relays may then be in their power-on state: a scene can set them back.
+- **KinCony board stopped answering**: a board that answered stops answering (power cut, network
+  down, unplugged). Variable: the name of the board (`KinCony`, `KinCony 2`...). Nothing fires for a
+  board already silent when the integration starts.
+- **KinCony board answers again**: the same board answers again, for example after a power cut. Its
+  relays may then be in their power-on state: a scene can set them back.
 
-Action **Pulse a KMtronic relay**: see above.
+Action **Pulse a KinCony relay**: see above.
 
-The switch of each relay and the temperature of each probe can also be used in scene conditions and
-actions, like any device of Gladys.
+The switch of each relay, each input and each voltage can also be used in scene conditions and
+actions, like any device of Gladys (for example: "when input 2 is triggered, switch relay 5 on").
 
 ## Safety
 
 A relay can drive anything: a gate, a heater, a pump. Every switch of Gladys can be used by the
-dashboard, the scenes, and the voice assistants (an "everything off" included). For a gate or a
-door strike, prefer the pulse action in a scene to the switch on the dashboard, and do not expose the
+dashboard, the scenes, and the voice assistants (an "everything off" included). For a gate or a door
+strike, prefer the pulse action in a scene to the switch on the dashboard, and do not expose the
 relay to a voice assistant.
 
 ## Troubleshooting
 
-- **"does not answer"**: check the address and the port, that the board is powered (12 V), and that
-  it is on the same network.
-- **"wrong user name or password"**: the account of the web page of the board (`admin` / `admin` by
-  default).
-- **"no KMtronic status page"**: another device answers at this address, or the board is not a
-  KMtronic LAN board.
-- **"the board did not confirm the new state"**: the board accepted the command but its status page
-  shows the old state. Check the 12 V power supply of the relays.
+- **"no connection"**: check the address and the port, that the board is powered, on the same
+  network, and in TCP server mode.
+- **"connected but no answer"**: something answers on that port but does not speak the KinCony text
+  protocol (ESPHome or Tasmota firmware, Modbus mode), or the board has no analog inputs (H series):
+  set the number of analog inputs to 0.
+- **"fewer channels than configured"**: lower the number of relays or inputs to the one of your
+  board.
+- **"the board answered ERROR"**: the board refused the command (a relay number it does not have).
+- The board accepts few TCP clients at once: close the KinCony app or another program connected to
+  it if the connection keeps failing.
 - Set `LOG_LEVEL=debug` on the container for a line per reading.
 
 ## Limits
 
-- Developed without the hardware, from the KMtronic documentation: feedback welcome.
-- Up to three boards; the KMtronic USB, RS485 and Modbus relay boards are not supported (LAN only).
-- The digital inputs of some boards are not read: their status page does not document them.
-- HTTP, with the account of the web page: the boards have no encryption (an address typed with
-  `https://` is accepted, its certificate is not checked).
+- Developed without the hardware, from the KinCony protocol documents: feedback welcome.
+- Up to three boards, over the TCP text protocol only: neither the HTTP, MQTT nor Modbus modes, nor
+  the RS485, IR, RF and DAC functions of the boards.
+- The analog inputs are read on the A series and the KCS firmware (`RELAY-GET_ADC`) only.
+- The protocol has no encryption nor password: keep the boards on a trusted network.
 
 ## Data and network
 
-- The integration talks only to the board addresses you entered, over HTTP on your local network.
-- The user name and password stay in the configuration of Gladys; they are never written to the
-  logs. Nothing is stored on disk.
+- The integration opens one TCP connection to each board address you entered, on your local
+  network, and keeps it open (the board reports its changes on it).
+- Nothing is stored on disk. The addresses stay in the configuration of Gladys.
 - No cloud, no account, no data leaves your network.
