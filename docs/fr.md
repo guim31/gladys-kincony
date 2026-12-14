@@ -166,7 +166,7 @@ l'interrupteur du tableau de bord, et n'exposez pas le relais à un assistant vo
   bienvenus.
 - Jusqu'à trois cartes, par le protocole texte TCP seulement : ni les modes HTTP, MQTT ou Modbus, ni
   les fonctions RS485, IR, RF et DAC des cartes.
-- Une entrée est affichée déclenchée quand la carte renvoie son bit à 1, comme le disent les documents
+- Une entrée est affichée déclenchée quand la carte renvoie son bit à 0 (contact fermé), comme le disent les documents
   de KinCony (un de leurs exemples dit l'inverse) : si toutes les entrées semblent inversées, dites-le
   sur le forum.
 - Les entrées analogiques ne sont lues que sur la série A et le firmware KCS (`RELAY-GET_ADC`).
