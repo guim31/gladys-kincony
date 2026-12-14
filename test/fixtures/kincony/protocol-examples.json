@@ -1,0 +1,35 @@
+{
+  "source": "Examples copied from the KinCony protocol documents: 'KC868 Series Device H8/H16/H32 Communication Protocol' and 'KC868-A series board protocol - String command' / 'KinCony KCSv3 protocol - Ansi String' (KinCony forum attachments). No hardware was available.",
+  "state_a64": {
+    "reply": "RELAY-STATE-255,0,0,0,0,0,0,5,128,OK",
+    "on": [8, 9, 11]
+  },
+  "inputs_a64": {
+    "reply": "RELAY-GET_INPUT-255,255,255,255,255,255,255,253,127,OK",
+    "triggered": [8, 10],
+    "note": "The document's own example (D1=255 said to trigger inputs 9 and 11) contradicts its rule 'bit 0 is trigger': D1 set to 253 here, input 10 triggered."
+  },
+  "adc": {
+    "command": "RELAY-GET_ADC-255,1",
+    "reply": "RELAY-GET_ADC-255,1,100,OK",
+    "raw": 100
+  },
+  "set": {
+    "command": "RELAY-SET-255,1,0",
+    "reply": "RELAY-SET-255,1,0,OK"
+  },
+  "scan_h32": {
+    "command": "RELAY-SCAN_DEVICE-NOW",
+    "reply": "RELAY-SCAN_DEVICE-CHANNEL_32,OK"
+  },
+  "test_h": {
+    "command": "RELAY-TEST-NOW",
+    "reply": "RELAY-TEST-START"
+  },
+  "notify": {
+    "message": "RELAY-NOTIFY-255,3,1"
+  },
+  "alarm_h": {
+    "message": "RELAY-ALARM-2"
+  }
+}
