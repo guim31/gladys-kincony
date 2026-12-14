@@ -117,6 +117,7 @@ export function createApp({
   const records = new Map();
   let timer = null;
   let pushTimer = null;
+  let rerunAfterCycle = false;
   let stopped = false;
   let running = null;
   let lastCycleAt = -Infinity;
@@ -142,6 +143,8 @@ export function createApp({
       // Bumped around every command: a read sent before a command and
       // answered after it carries the old state, and is dropped.
       commandSeq: 0,
+      // Relay pushes received while a read is under way, replayed on its result.
+      pushedDuringRead: null,
       dropped: false,
     };
     record.client = createClient({
@@ -236,9 +239,17 @@ export function createApp({
   /** Read one board. @returns {Promise<boolean>} whether it answered */
   async function read(record) {
     const seq = record.commandSeq;
+    record.pushedDuringRead = [];
     try {
       const status = await record.client.read(record.board);
+      const pushed = record.pushedDuringRead;
+      record.pushedDuringRead = null;
       if (record.dropped) return false;
+      // A RELAY-NOTIFY received during the read is newer than what it returned.
+      for (const push of pushed) {
+        const relay = status.relays.find((entry) => entry.id === push.relay);
+        if (relay) relay.on = push.on;
+      }
       if (record.commandSeq !== seq) {
         logger.debug(`${label(record)}: reading older than a command, dropped`);
         return record.error === null;
@@ -246,6 +257,7 @@ export function createApp({
       await applyStatus(record, status);
       return true;
     } catch (err) {
+      record.pushedDuringRead = null;
       if (record.dropped) return false;
       if (!err.kind) throw err;
       await markFailed(record, err);
@@ -388,6 +400,10 @@ export function createApp({
         .catch((err) => logger.error(`Refresh cycle failed (${err.message})`))
         .finally(() => {
           running = null;
+          if (rerunAfterCycle && !stopped) {
+            rerunAfterCycle = false;
+            cycle();
+          }
         });
     }
     return running;
@@ -410,6 +426,7 @@ export function createApp({
   function onPush(record, push) {
     if (record.dropped || stopped || !record.status) return;
     if (push.kind === 'relay') {
+      record.pushedDuringRead?.push(push);
       const relay = record.status.relays.find((entry) => entry.id === push.relay);
       if (!relay || relay.on === push.on) return;
       logger.debug(`${label(record)}: relay ${push.relay} pushed ${push.on ? 'on' : 'off'}`);
@@ -420,7 +437,10 @@ export function createApp({
     if (push.kind === 'input' && record.status.inputs.length > 0 && !pushTimer) {
       pushTimer = setTimeout(() => {
         pushTimer = null;
-        if (!stopped) cycle();
+        if (stopped) return;
+        // A cycle under way may have read the inputs before the alarm: read again after it.
+        if (running) rerunAfterCycle = true;
+        else cycle();
       }, timings.pushReadMs);
     }
   }
@@ -507,7 +527,12 @@ export function createApp({
     if (record.dropped) return;
     const relay = record.status?.relays.find((entry) => entry.id === relayId);
     if (relay) relay.on = echoed;
-    await applyStatus(record, record.status);
+    if (record.status) {
+      await applyStatus(record, record.status);
+    } else {
+      record.error = null;
+      issues.ok(`board ${record.board.slot}`, `${label(record)} answers again`);
+    }
     await publishStates(record, { stale: true });
     nudgeWidget();
     if (echoed !== on) {
@@ -517,6 +542,7 @@ export function createApp({
   }
 
   function schedulePulseEnd(externalId, pulse, delayMs) {
+    pulse.dueAt ??= now() + delayMs;
     pulse.handle = pulseTimer.set(() => endPulse(externalId, pulse), delayMs);
   }
 
@@ -571,12 +597,24 @@ export function createApp({
     const name = displayName(KINDS.relay, record.board.slot, relay.id).slice(0, 60);
     const on = commandKey !== COMMANDS.OFF;
     logger.info(`${origin}: ${commandKey}${seconds ? ` ${seconds} s` : ''} ${name}`);
+    // Taken out now, so that its end does not fire during the command; put
+    // back if the command fails (see below).
+    const previous = pulses.get(externalId);
     cancelPulse(externalId);
     const job = (async () => {
       let unconfirmed = null;
       try {
         await switchRelay(record, relay.id, on, name);
       } catch (err) {
+        // A pulse under way must still end when the command did not reach the
+        // board, or when that command was an "off" that may not have applied.
+        if (previous && !stopped && !pulses.has(externalId) && (!err.sent || !on)) {
+          previous.attempt = 0;
+          pulses.set(externalId, previous);
+          // An "off" is retried soon; otherwise the pulse ends when it was due.
+          const delay = on ? Math.max(previous.dueAt - now(), 0) : timings.pulseRetryMs;
+          schedulePulseEnd(externalId, previous, delay);
+        }
         // Taken by the board but not confirmed, or no answer at all: the
         // end of the pulse is still due, the relay may be on.
         if (commandKey !== COMMANDS.PULSE || !err.sent) throw err;

@@ -154,6 +154,8 @@ relay to a voice assistant.
 - Developed without the hardware, from the KinCony protocol documents: feedback welcome.
 - Up to three boards, over the TCP text protocol only: neither the HTTP, MQTT nor Modbus modes, nor
   the RS485, IR, RF and DAC functions of the boards.
+- An input is shown triggered when the board reports its bit at 1, as the KinCony documents say
+  (one of their examples says the opposite): if every input looks inverted, say so on the forum.
 - The analog inputs are read on the A series and the KCS firmware (`RELAY-GET_ADC`) only.
 - The protocol has no encryption nor password: keep the boards on a trusted network.
 

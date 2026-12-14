@@ -96,6 +96,66 @@ test('pushes: a relay switched elsewhere (KCS), an input alarm (H series)', asyn
   assert.equal(h.state('input:board1-3', 'input'), 1, 'read at once on the alarm');
 });
 
+test('pushes received during a cycle are not lost', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  const handle = world.board.handle;
+  let pushed = false;
+  world.board.handle = (command) => {
+    const reply = handle(command);
+    if (!pushed && command === 'RELAY-GET_ADC-255,2') {
+      pushed = true;
+      world.board.switchFromElsewhere(3, true);
+    }
+    return reply;
+  };
+  world.clock.advance(60000);
+  await world.app.cycle();
+  await wait(20);
+  assert.ok(pushed);
+  assert.equal(world.state('relay:board1-3', 'state'), 1, 'a NOTIFY during the read wins');
+
+  const slow = boardA8();
+  slow.silent = true;
+  const h = await createWorld({
+    boards: { [HOST_1]: boardH32(), [HOST_2]: slow },
+    config: slot1({
+      board_1_relays: 32,
+      board_1_inputs: 6,
+      board_1_analog: 0,
+      board_2_host: HOST_2,
+    }),
+    timings: { pushReadMs: 10 },
+  });
+  t.after(() => h.app.stop());
+  h.clock.advance(60000);
+  const cycle = h.app.cycle();
+  await wait(30);
+  h.board.setInput(2, true);
+  await cycle;
+  await wait(200);
+  assert.equal(
+    h.state('input:board1-2', 'input'),
+    1,
+    'an ALARM during a cycle: read again after it',
+  );
+});
+
+test('states carry a heartbeat (12 h at most), for values that do not change', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  const options = [];
+  const publish = world.gladys.publishChangedStates.bind(world.gladys);
+  world.gladys.publishChangedStates = (states, opts) => {
+    options.push(opts);
+    return publish(states, opts);
+  };
+  world.board.switchFromElsewhere(2, true);
+  await wait(10);
+  assert.ok(options.length > 0);
+  for (const opts of options) assert.ok(opts.heartbeat > 0 && opts.heartbeat <= 12 * 3600 * 1000);
+});
+
 test('a board lost and back: one event each, badges, status, one log line each', async (t) => {
   const world = await createWorld();
   t.after(() => world.app.stop());

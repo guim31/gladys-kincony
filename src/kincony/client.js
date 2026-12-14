@@ -62,7 +62,8 @@ export const tcpConnect = ({ host, port }) => net.connect({ host, port });
  * @param {string} options.host
  * @param {number} options.port
  * @param {typeof tcpConnect} [options.connect]
- * @param {number} [options.timeoutMs] connection and reply timeout
+ * @param {number} [options.timeoutMs] reply timeout
+ * @param {number} [options.connectTimeoutMs] connection timeout (short: the core waits 5 s for a command)
  * @param {number} [options.wakeTimeoutMs] wait for the H-series wake-up reply
  * @param {(push: object) => void} [options.onPush] RELAY-NOTIFY / RELAY-ALARM
  * @param {(line: string) => void} [options.debug]
@@ -72,6 +73,7 @@ export function createClient({
   port,
   connect = tcpConnect,
   timeoutMs = 3000,
+  connectTimeoutMs = 2000,
   wakeTimeoutMs = 1000,
   onPush = () => {},
   debug = () => {},
@@ -105,7 +107,9 @@ export function createClient({
     const { messages, rest } = splitMessages(buffer);
     buffer = rest;
     for (const message of messages) {
-      if (waiting && message.startsWith(waiting.prefix)) {
+      // Some documents write the H series' replies "HOST-..." (HOST-TEST-START).
+      const asRelay = message.replace(/^HOST-/i, 'RELAY-');
+      if (waiting && asRelay.startsWith(waiting.prefix)) {
         const { resolve, timer } = waiting;
         clearTimeout(timer);
         waiting = null;
@@ -178,11 +182,11 @@ export function createClient({
       const timer = setTimeout(
         () =>
           fail(
-            new KinconyError(`no connection within ${timeoutMs} ms`, {
+            new KinconyError(`no connection within ${connectTimeoutMs} ms`, {
               kind: ERROR_KINDS.UNREACHABLE,
             }),
           ),
-        timeoutMs,
+        connectTimeoutMs,
       );
       candidate.once('error', fail);
       candidate.once('connect', () => {

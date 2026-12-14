@@ -282,6 +282,10 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
   ou est suivi d'un autre. Une réponse est appariée à sa commande par son préfixe ; le reste est une
   poussée (`RELAY-NOTIFY` de KCS : sortie changée, appliquée tout de suite ; `RELAY-ALARM` de la série H :
   relecture 200 ms plus tard) ou ignoré.
+- **Poussées et cycle** : un `RELAY-NOTIFY` reçu pendant une lecture est réappliqué sur son résultat ; un
+  `RELAY-ALARM` reçu pendant un cycle en relance un après lui. Une commande qui échoue pendant une impulsion
+  laisse sa fin programmée (un « éteint » en échec est retenté 5 s plus tard). Connexion en 2 s au plus : le
+  cœur n'attend la réponse d'une commande que 5 s.
 - **Une connexion par carte, gardée ouverte** (les poussées y arrivent ; la carte accepte peu de
   clients). Sans réponse dans le délai (3 s) : connexion fermée, rouverte à la requête suivante.
 - **Nombres de voies saisis** (relais 1-128, entrées 0-128, analogiques 0-8) : une réponse donne des
@@ -293,7 +297,8 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Widget : le cœur ne garde **qu'une liste `status` par widget** (la seconde est jetée par le budget) :
   relais puis entrées dans la même liste, dix lignes, cinq chacun quand les deux sont nombreux.
 - **Développé sans le matériel**. À confirmer sur une vraie carte : la présence ou non de fins de ligne,
-  la réponse de la série A au réveil H, le comportement de `RELAY-ALARM` (accusé attendu ?), l'échelle
+  la réponse de la série A au réveil H (et `RELAY-TEST-START` ou `HOST-TEST-START`, les deux acceptés), la
+  polarité des entrées (un exemple du document A contredit « bit 0 = déclenché »), le comportement de `RELAY-ALARM` (accusé attendu ?), l'échelle
   des entrées analogiques selon les modèles, le nombre de clients TCP acceptés.
 
 ## Tests in Docker

@@ -148,6 +148,40 @@ test('pulse: another command cancels the pending end; a new pulse restarts it', 
   assert.equal(w.board.relays[4], true);
 });
 
+test('a command that fails during a pulse leaves its end due (an "off" retried soon)', async (t) => {
+  const w = await world(t);
+  const relay1 = w.device('relay:board1-1');
+  const id = relay1.external_id;
+  assert.deepEqual(await w.gladys.fake.sceneAction('pulse_relay', { relay: id, duration: 30 }), {
+    success: true,
+  });
+  w.board.down = true;
+  w.board.dropConnections();
+  await wait(10);
+  assert.equal((await w.gladys.fake.setValue(relay1, stateFeature(relay1), 0)).success, false);
+  assert.equal(w.pulseTimer.pending.size, 1, 'the end of the pulse is still due');
+  assert.equal([...w.pulseTimer.pending.values()][0].ms, 5000);
+  assert.equal((await w.gladys.fake.setValue(relay1, stateFeature(relay1), 1)).success, false);
+  assert.equal(w.pulseTimer.pending.size, 1, 'an "on" that did not reach the board neither');
+  w.board.down = false;
+  await w.pulseTimer.fire();
+  assert.equal(w.board.relays[0], false, 'switched off when the board is back');
+  assert.equal(w.app.pulses.size, 0);
+});
+
+test('a pulse end on a board not read yet switches the relay off once', async (t) => {
+  const w = await world(t);
+  const id = w.device('relay:board1-1').external_id;
+  await w.gladys.fake.sceneAction('pulse_relay', { relay: id, duration: 5 });
+  // More relays than the board has: the new reading fails, no status.
+  await w.gladys.fake.configUpdated(slot1({ board_1_relays: 64 }));
+  assert.equal(w.app.records.get(1).status, null);
+  await w.pulseTimer.fire();
+  assert.equal(w.board.relays[0], false);
+  assert.equal(w.app.pulses.size, 0, 'nothing left to retry');
+  assert.equal(w.pulseTimer.pending.size, 0);
+});
+
 test('pulse end retried while the board is away, once said; ended at once when stopping', async () => {
   const w = await createWorld();
   const id = w.device('relay:board1-6').external_id;

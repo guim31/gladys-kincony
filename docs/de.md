@@ -159,6 +159,9 @@ Dashboard, und gib das Relais nicht für einen Sprachassistenten frei.
   willkommen.
 - Bis zu drei Karten, nur über das TCP-Textprotokoll: weder die Modi HTTP, MQTT oder Modbus noch die
   Funktionen RS485, IR, RF und DAC der Karten.
+- Ein Eingang gilt als ausgelöst, wenn die Karte sein Bit auf 1 meldet, wie es die Dokumente von
+  KinCony sagen (eines ihrer Beispiele sagt das Gegenteil): Wenn alle Eingänge vertauscht wirken, sag
+  es im Forum.
 - Die Analogeingänge werden nur bei der A-Serie und der KCS-Firmware gelesen (`RELAY-GET_ADC`).
 - Das Protokoll hat weder Verschlüsselung noch Passwort: Halte die Karten in einem vertrauenswürdigen
   Netz.

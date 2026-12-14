@@ -160,6 +160,9 @@ y no exponga el relé a un asistente de voz.
   son bienvenidos.
 - Hasta tres placas, solo mediante el protocolo de texto TCP: ni los modos HTTP, MQTT o Modbus, ni
   las funciones RS485, IR, RF y DAC de las placas.
+- Una entrada se muestra activada cuando la placa devuelve su bit a 1, como dicen los documentos de
+  KinCony (uno de sus ejemplos dice lo contrario): si todas las entradas parecen invertidas, dígalo en
+  el foro.
 - Las entradas analógicas solo se leen en la serie A y el firmware KCS (`RELAY-GET_ADC`).
 - El protocolo no tiene cifrado ni contraseña: mantenga las placas en una red de confianza.
 
