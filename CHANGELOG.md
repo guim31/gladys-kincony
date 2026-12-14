@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
 ### Added
 
 - KinCony KC868 relay boards (H series, A series with the KinCony firmware,
@@ -26,4 +28,5 @@ the notes of the version's GitHub Release.
 - Scene triggers when a board stops answering and answers again.
 - Texts and documentation in English, French, German and Spanish.
 
-[Unreleased]: https://github.com/guim31/gladys-kincony/commits/main
+[Unreleased]: https://github.com/guim31/gladys-kincony/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-kincony/releases/tag/v1.0.0
